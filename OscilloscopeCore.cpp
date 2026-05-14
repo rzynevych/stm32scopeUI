@@ -21,15 +21,31 @@ bool OscilloscopeCore::startConnection(const QString &portName)
 
 void OscilloscopeCore::onSamplesReceived(const QByteArray &samples, quint32 duration)
 {
-    _duration = static_cast<double>(duration);
-    _timePoints.clear();
-    _samples.clear();
+    _plotData.duration = static_cast<double>(duration);
+    _plotData.timePoints.clear();
+    _plotData.samples.clear();
     double time = 0;
-    double step = _duration / samples.size();
+    double step = _plotData.duration / samples.size();
+    double vmin = 0;
+    double vmax = 0;
+    double avg = 0;
+    int periodCounter = 0;
+    bool belowAvg = false;
     for (int i = 0; i < samples.size(); ++i) {
-        _samples.append(3.3 * static_cast<quint8>(samples[i]) / 256.0 - 3.3/2);
-        _timePoints.append(time);
+        double val = 3.3 * static_cast<quint8>(samples[i]) / 256.0 - 3.3/2;
+        if (val < vmin) vmin = val;
+        if (val > vmax) vmax = val;
+        avg = (vmax + vmin) / 2;
+        if (val < avg) belowAvg = true;
+        if (belowAvg && val > avg) {
+            periodCounter++;
+            belowAvg = false;
+        }
+        _plotData.samples.append(val);
+        _plotData.timePoints.append(time);
         time += step;
     }
-    emit updatePlot(_timePoints, _samples, _duration);
+    _plotData.vpp = vmax - vmin;
+    _plotData.freq = 1e6 * periodCounter / duration;
+    emit updatePlot(_plotData);
 }

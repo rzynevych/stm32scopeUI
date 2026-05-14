@@ -1,9 +1,20 @@
 #ifndef OSCILLOSCOPECORE_H
 #define OSCILLOSCOPECORE_H
 
-#include <QObject>
-
 #include "SamplingDevice.h"
+
+#include <QMetaType>
+
+struct PlotData
+{
+    QList<double> timePoints;
+    QList<double> samples;
+    double duration;
+    double vpp;
+    double freq;
+};
+
+Q_DECLARE_METATYPE(PlotData);
 
 class OscilloscopeCore : public QObject
 {
@@ -15,7 +26,7 @@ public:
     const QList<QString> &availablePorts() { return _availablePorts; }
 
 signals:
-    void updatePlot(const QList<double> &timePoints, const QList<double> &samples, double time);
+    void updatePlot(const PlotData &plotData);
 
 private slots:
     void onSamplesReceived(const QByteArray &samples, quint32 duration);
@@ -23,9 +34,7 @@ private slots:
 private:
     SamplingDevice *_samplingDevice;
     QList<QString> _availablePorts;
-    QList<double> _samples;
-    QList<double> _timePoints;
-    double _duration;
+    PlotData _plotData;
 };
 
 #endif // OSCILLOSCOPECORE_H

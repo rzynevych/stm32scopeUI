@@ -19,13 +19,35 @@ public:
     ~MainWindow();
 
 public slots:
-    void onPlotUpdate(const QList<double> &timePoints, const QList<double> &samples, double time);
+    void onPlotUpdate(const PlotData &plotData);
+
+private slots:
     void onConnectButtonClicked();
     void onPauseButtonClicked();
+    void onTimeScaleUp();
+    void onTimeScaleDown();
+    void onVpdivChanged(int index);
+    void onMoveUp();
+    void onMoveDown();
+    void onMoveLeft();
+    void onMoveRight();
 
 private:
+    void _updateHGrid();
+    void _updateVGrid();
+    void _updateXAxis();
+    void _updateYAxis();
+    void _updateTimeScale();
+
     Ui::MainWindow *_ui;
     OscilloscopeCore *_core;
-    bool _paused = false;
+    QList<double> _vpdivVals{0.5, 1, 2, 5, 10};
+    bool   _paused{false};
+    int    _timeScaleFactor{1};
+    double _duration{1000};
+    double _vpdiv{0.5};
+    double _uspdiv{100};
+    double _vShift{0};
+    double _hShift{0};
 };
 #endif // MAINWINDOW_H
