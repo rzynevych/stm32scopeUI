@@ -7,6 +7,7 @@
 
 #define HGRID_CELL_COUNT 10
 #define VGRID_CELL_COUNT 8
+#define MAX_VOLTAGE_VAL 4.0
 
 MainWindow::MainWindow(OscilloscopeCore *core, QWidget *parent)
     : QMainWindow(parent), _core(core), _ui(new Ui::MainWindow)
@@ -17,19 +18,43 @@ MainWindow::MainWindow(OscilloscopeCore *core, QWidget *parent)
 
 
     QStringList vpdivStrVals;
-
     std::transform(_vpdivVals.begin(), _vpdivVals.end(),
                    std::back_inserter(vpdivStrVals),
                    [](double value) { return QString::number(value, 'f', 1); });
 
+    for (int i = 0; i < 1000;) {
+        if (i < 100) {
+            i += 10;
+        } else {
+            i += 100;
+        }
+        _uspdivVals.append(i);
+        if (_uspdiv == i) {
+            _uspdivIndex = _uspdivVals.length() - 1;
+        }
+    }
+
+    QMap<int, QString> triggerModes{
+        {SamplingDevice::TRIGGER_MODE_AUTO, "Auto"},
+        {SamplingDevice::TRIGGER_MODE_NORMAL, "Normal"},
+        {SamplingDevice::TRIGGER_MODE_SINGLE, "Single"}
+    };
+
+    QMap<int, QString> triggerDirections{
+        {SamplingDevice::TRIGGER_DIRECTION_RISING, "Rise"},
+        {SamplingDevice::TRIGGER_DIRECTION_FALLING, "Fall"}
+    };
+
+    _ui->triggerModeSelector->addItems(triggerModes.values());
+    _ui->triggerDirectionSelector->addItems(triggerDirections.values());
     _ui->portSelector->addItems(_core->availablePorts());
     _ui->vpdivSelector->addItems(vpdivStrVals);
     _ui->sampleRateSelector->addItems({"1 MSa/s", "0.1 MSa/s"});
 
-    _ui->customPlot->setBackground(QColor(80, 80, 80));
+    _ui->triggerValInput->setRange(-MAX_VOLTAGE_VAL, MAX_VOLTAGE_VAL);
+    _ui->triggerValInput->setSingleStep(0.1);
 
-    _ui->customPlot->xAxis->setRange(0, _duration);
-    _ui->customPlot->yAxis->setRange(-_vpdiv * VGRID_CELL_COUNT / 2, _vpdiv * VGRID_CELL_COUNT / 2);
+    _ui->customPlot->setBackground(QColor(80, 80, 80));
 
     _ui->customPlot->addGraph();
 
@@ -43,8 +68,10 @@ MainWindow::MainWindow(OscilloscopeCore *core, QWidget *parent)
     connect(_ui->moveLeft, &QPushButton::clicked, this, &MainWindow::onMoveLeft);
     connect(_ui->moveRight, &QPushButton::clicked, this, &MainWindow::onMoveRight);
 
-    connect(_core, &OscilloscopeCore::updatePlot, this, &MainWindow::onPlotUpdate);
+    connect(_ui->setTriggerButton, &QPushButton::clicked, this, &MainWindow::onSetTrigger);
 
+    connect(_core, &OscilloscopeCore::settingsUpdated, this, &MainWindow::onSettingsUpdated);
+    connect(_core, &OscilloscopeCore::updatePlot, this, &MainWindow::onPlotUpdate);
 
     QCPAxis *x = _ui->customPlot->xAxis;
     QCPAxis *y = _ui->customPlot->yAxis;
@@ -68,6 +95,9 @@ MainWindow::MainWindow(OscilloscopeCore *core, QWidget *parent)
 
     _ui->customPlot->axisRect()->setAutoMargins(QCP::msNone);
     _ui->customPlot->axisRect()->setMargins(QMargins(0, 0, 0, 0));
+
+    _updateXAxis();
+    _updateYAxis();
 
     _updateHGrid();
     _updateVGrid();
@@ -97,12 +127,7 @@ void MainWindow::onPlotUpdate(const PlotData &plotData)
         return;
     }
 
-    if (_duration != plotData.duration) {
-        _duration = plotData.duration;
-        _uspdiv = _duration / HGRID_CELL_COUNT / _timeScaleFactor;
-        _updateXAxis();
-        _updateHGrid();
-    }
+    _samplingPeriod = plotData.samplingPeriod;
 
     _ui->vppValLabel->setText(QString::number(plotData.vpp, 'f', 2) + " V");
     _ui->freqValLabel->setText(QString::number(plotData.freq, 'f', 0) + "Hz");
@@ -112,23 +137,25 @@ void MainWindow::onPlotUpdate(const PlotData &plotData)
 
 void MainWindow::onTimeScaleUp()
 {
-    _timeScaleFactor *= 2;
+    if (_uspdivIndex == 0) {
+        return;
+    }
+    _uspdivIndex--;
     _updateTimeScale();
 }
 
 void MainWindow::onTimeScaleDown()
 {
-    if (_timeScaleFactor == 1) {
+    if (_uspdivIndex == _uspdivVals.length() - 1) {
         return;
     }
-    _timeScaleFactor /= 2;
+    _uspdivIndex++;
     _updateTimeScale();
 }
 
 void MainWindow::_updateTimeScale()
 {
-    _uspdiv = _duration / HGRID_CELL_COUNT / _timeScaleFactor;
-    _ui->timeScaleLabel->setText(QString::number(_uspdiv) + " us/div");
+    _uspdiv = _uspdivVals[_uspdivIndex];
     _updateXAxis();
     _updateHGrid();
     _ui->customPlot->replot();
@@ -142,32 +169,45 @@ void MainWindow::onVpdivChanged(int index)
     _ui->customPlot->replot();
 }
 
-void  MainWindow::onMoveUp()
+void MainWindow::onMoveUp()
 {
     _vShift -= _vpdiv;
     _updateYAxis();
     _ui->customPlot->replot();
 }
 
-void  MainWindow::onMoveDown()
+void MainWindow::onMoveDown()
 {
     _vShift += _vpdiv;
     _updateYAxis();
     _ui->customPlot->replot();
 }
 
-void  MainWindow::onMoveLeft()
+void MainWindow::onMoveLeft()
 {
     _hShift -= _uspdiv;
     _updateXAxis();
     _ui->customPlot->replot();
 }
 
-void  MainWindow::onMoveRight()
+void MainWindow::onMoveRight()
 {
     _hShift += _uspdiv;
     _updateXAxis();
     _ui->customPlot->replot();
+}
+
+void MainWindow::onSetTrigger()
+{
+    quint8 triggerMode = _ui->triggerModeSelector->currentIndex() | _ui->triggerDirectionSelector->currentIndex() << 7;
+    qint16 triggerVal = static_cast<qint16>(_ui->triggerValInput->value() * 1000);
+    qDebug() << "out triggerMode:" << triggerMode << "triggerVal:" << triggerVal;
+    _core->setTrigger(triggerMode, triggerVal);
+}
+
+void MainWindow::onSettingsUpdated(const DeviceSettings &deviceSettings)
+{
+    qDebug() << "in triggerMode:" << deviceSettings.triggerMode << "triggerVal:" << deviceSettings.triggerVal;
 }
 
 void MainWindow::_updateHGrid()
@@ -190,21 +230,9 @@ void MainWindow::_updateVGrid()
 
 void MainWindow::_updateXAxis()
 {
-    double currDuration = _duration/_timeScaleFactor;
-    double center = _duration/2 + _hShift;
-    double min = center - currDuration/2;
-    double max = center + currDuration/2;
-    if (min < 0) {
-        min = 0;
-        max = currDuration;
-        _hShift = currDuration/2 - _duration/2;
-    }
-    if (max > _duration) {
-        max = _duration;
-        min = _duration - currDuration;
-        _hShift = _duration/2 - currDuration/2;
-    }
-    _ui->customPlot->xAxis->setRange(min, max);
+    double absRange = _uspdiv * HGRID_CELL_COUNT / 2;
+    _ui->customPlot->xAxis->setRange(-absRange + _hShift, absRange + _hShift);
+    _ui->timeScaleLabel->setText(QString::number(_uspdiv) + " us/div");
 }
 
 void MainWindow::_updateYAxis()

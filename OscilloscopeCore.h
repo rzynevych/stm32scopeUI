@@ -9,7 +9,7 @@ struct PlotData
 {
     QList<double> timePoints;
     QList<double> samples;
-    double duration;
+    double samplingPeriod;
     double vpp;
     double freq;
 };
@@ -24,12 +24,14 @@ public:
 
     bool startConnection(const QString &portName);
     const QList<QString> &availablePorts() { return _availablePorts; }
+    bool setTrigger(quint8 triggerMode, qint16 triggerVal);
 
 signals:
     void updatePlot(const PlotData &plotData);
+    void settingsUpdated(const DeviceSettings &deviceSettings);
 
 private slots:
-    void onSamplesReceived(const QByteArray &samples, quint32 duration);
+    void onSamplesReceived(const QByteArray &samples, double samplingPeriod);
 
 private:
     SamplingDevice *_samplingDevice;

@@ -31,6 +31,9 @@ private slots:
     void onMoveDown();
     void onMoveLeft();
     void onMoveRight();
+    void onSetTrigger();
+
+    void onSettingsUpdated(const DeviceSettings &deviceSettings);
 
 private:
     void _updateHGrid();
@@ -41,11 +44,12 @@ private:
 
     Ui::MainWindow *_ui;
     OscilloscopeCore *_core;
-    QList<double> _vpdivVals{0.5, 1, 2, 5, 10};
+    QList<double> _vpdivVals{0.1, 0.2, 0.5, 1};
+    QList<double> _uspdivVals;
     bool   _paused{false};
-    int    _timeScaleFactor{1};
-    double _duration{1000};
-    double _vpdiv{0.5};
+    int    _uspdivIndex;
+    double _samplingPeriod{1}; // in microseconds
+    double _vpdiv{_vpdivVals[0]};
     double _uspdiv{100};
     double _vShift{0};
     double _hShift{0};
