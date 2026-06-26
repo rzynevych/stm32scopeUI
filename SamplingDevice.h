@@ -7,6 +7,7 @@
 
 struct DeviceSettings
 {
+    quint8 samplingRate;
     quint8 triggerMode;
     qint16 triggerVal;
 };
@@ -21,7 +22,8 @@ class SamplingDevice : public QObject
         PARSING_MSG_TYPE,
         PARSING_METADATA,
         PARSING_DATA,
-        PARSING_SETTING
+        PARSING_TR_SETTING,
+        PARSING_SR_SETTING
     };
 
     enum ParsingResult {
@@ -33,7 +35,13 @@ class SamplingDevice : public QObject
 
     enum MsgType {
         MSG_TYPE_DATA,
-        MSG_TYPE_SETTING
+        MSG_TYPE_TR_SETTING,
+        MSG_TYPE_SR_SETTING
+    };
+
+    enum CmdType {
+        CMD_TYPE_TRIGGER,
+        CMD_TYPE_SAMP_RATE
     };
 
 public:
@@ -48,28 +56,36 @@ public:
         TRIGGER_DIRECTION_FALLING
     };
 
+    enum SampRateVal {
+        SR_2MSPS,
+        SR_1MSPS,
+        SR_100KSPS,
+        SR_10KSPS
+    };
+
     explicit SamplingDevice(QObject *parent = nullptr);
     bool startConnection(const QString &portName);
     bool setTrigger(quint8 triggerMode, qint16 triggerVal);
+    bool setSampRate(quint8 sampRate);
 
 signals:
-    void samplesReceived(const QByteArray &samples, double samplingPeriod);
-    void settingsUpdated(const DeviceSettings &deviceSettings);
+    void samplesReceived(const QList<qint16> &samples);
+    void sampPeriodUpdated(double sampPeriod);
+    void triggerUpdated(quint8 triggerMode, qint16 triggerVal);
 
 private slots:
     void onDataReceived();
 
 private:
     ParsingResult _parsingIteration();
-    bool _updateSettings(const DeviceSettings &settings);
 
     QSerialPort *_serialPort;
     QByteArray _msgBuff;
     ParserState _parserState{};
     quint8  _msgType{0xFF};
-    quint16 _samplingPeriod;
+    quint32 _samplingPeriod;
     quint16 _dataLength;
-    DeviceSettings _deviceSettings{TRIGGER_MODE_AUTO, 0};
+    DeviceSettings _deviceSettings{SR_2MSPS, TRIGGER_MODE_AUTO, 0};
     quint8 _outMsgBuff[16];
 };
 

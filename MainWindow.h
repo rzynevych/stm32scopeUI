@@ -32,10 +32,16 @@ private slots:
     void onMoveLeft();
     void onMoveRight();
     void onSetTrigger();
+    void onSetSampRate();
 
-    void onSettingsUpdated(const DeviceSettings &deviceSettings);
+    void onSampPeriodUpdated(double sampPeriod);
+    void onTriggerUpdated(quint8 triggerMode, qint16 triggerVal);
 
 private:
+    void _initControls();
+    void _initGraph();
+    void _connectSignals();
+
     void _updateHGrid();
     void _updateVGrid();
     void _updateXAxis();
@@ -44,13 +50,13 @@ private:
 
     Ui::MainWindow *_ui;
     OscilloscopeCore *_core;
-    QList<double> _vpdivVals{0.1, 0.2, 0.5, 1};
-    QList<double> _uspdivVals;
+    QList<double> _vpdivVals{1, 0.5, 0.2, 0.1, 0.05};
+    QList<double> _uspdivVals{10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000};
     bool   _paused{false};
     int    _uspdivIndex;
-    double _samplingPeriod{1}; // in microseconds
+    double _samplingPeriod{0.5}; // in microseconds
     double _vpdiv{_vpdivVals[0]};
-    double _uspdiv{100};
+    double _uspdiv{50};
     double _vShift{0};
     double _hShift{0};
 };

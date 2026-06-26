@@ -9,8 +9,8 @@ struct PlotData
 {
     QList<double> timePoints;
     QList<double> samples;
-    double samplingPeriod;
     double vpp;
+    double avg;
     double freq;
 };
 
@@ -25,18 +25,22 @@ public:
     bool startConnection(const QString &portName);
     const QList<QString> &availablePorts() { return _availablePorts; }
     bool setTrigger(quint8 triggerMode, qint16 triggerVal);
+    bool setSampRate(quint8 sampRate);
 
 signals:
     void updatePlot(const PlotData &plotData);
-    void settingsUpdated(const DeviceSettings &deviceSettings);
+    void triggerUpdated(quint8 triggerMode, qint16 triggerVal);
+    void sampPeriodUpdated(double sampPeriod);
 
 private slots:
-    void onSamplesReceived(const QByteArray &samples, double samplingPeriod);
+    void onSampPeriodUpdated(double sampPeriod);
+    void onSamplesReceived(const QList<qint16> &samples);
 
 private:
     SamplingDevice *_samplingDevice;
     QList<QString> _availablePorts;
     PlotData _plotData;
+    double _samplingPeriod{0.5};
 };
 
 #endif // OSCILLOSCOPECORE_H

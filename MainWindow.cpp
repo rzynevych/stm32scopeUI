@@ -5,6 +5,7 @@
 #include <QDebug>
 #include <algorithm>
 
+#define SAMPLES_COUNT 1000
 #define HGRID_CELL_COUNT 10
 #define VGRID_CELL_COUNT 8
 #define MAX_VOLTAGE_VAL 4.0
@@ -16,24 +17,18 @@ MainWindow::MainWindow(OscilloscopeCore *core, QWidget *parent)
 
     _ui->setupUi(this);
 
+    _initControls();
+    _initGraph();
+    _connectSignals();
+}
 
-    QStringList vpdivStrVals;
-    std::transform(_vpdivVals.begin(), _vpdivVals.end(),
-                   std::back_inserter(vpdivStrVals),
-                   [](double value) { return QString::number(value, 'f', 1); });
+MainWindow::~MainWindow()
+{
+    delete _ui;
+}
 
-    for (int i = 0; i < 1000;) {
-        if (i < 100) {
-            i += 10;
-        } else {
-            i += 100;
-        }
-        _uspdivVals.append(i);
-        if (_uspdiv == i) {
-            _uspdivIndex = _uspdivVals.length() - 1;
-        }
-    }
-
+void MainWindow::_initControls()
+{
     QMap<int, QString> triggerModes{
         {SamplingDevice::TRIGGER_MODE_AUTO, "Auto"},
         {SamplingDevice::TRIGGER_MODE_NORMAL, "Normal"},
@@ -45,33 +40,34 @@ MainWindow::MainWindow(OscilloscopeCore *core, QWidget *parent)
         {SamplingDevice::TRIGGER_DIRECTION_FALLING, "Fall"}
     };
 
+    QMap<int, QString> samplingRates{
+        {SamplingDevice::SR_2MSPS, "2MSa/s"},
+        {SamplingDevice::SR_1MSPS, "1MSa/s"},
+        {SamplingDevice::SR_100KSPS, "100KSa/s"},
+        {SamplingDevice::SR_10KSPS, "10KSa/s"}
+    };
+
+    QStringList vpdivStrVals;
+    std::transform(_vpdivVals.begin(), _vpdivVals.end(),
+                   std::back_inserter(vpdivStrVals),
+                   [](double value) { return QString::number(value, 'f', 2); });
+
+    _uspdivIndex = _uspdivVals.indexOf(_uspdiv);
+
+    _ui->portSelector->addItems(_core->availablePorts());
     _ui->triggerModeSelector->addItems(triggerModes.values());
     _ui->triggerDirectionSelector->addItems(triggerDirections.values());
-    _ui->portSelector->addItems(_core->availablePorts());
+    _ui->sampleRateSelector->addItems(samplingRates.values());
     _ui->vpdivSelector->addItems(vpdivStrVals);
-    _ui->sampleRateSelector->addItems({"1 MSa/s", "0.1 MSa/s"});
 
     _ui->triggerValInput->setRange(-MAX_VOLTAGE_VAL, MAX_VOLTAGE_VAL);
     _ui->triggerValInput->setSingleStep(0.1);
+}
 
+void MainWindow::_initGraph()
+{
     _ui->customPlot->setBackground(QColor(80, 80, 80));
-
     _ui->customPlot->addGraph();
-
-    connect(_ui->connectButton, &QPushButton::clicked, this, &MainWindow::onConnectButtonClicked);
-    connect(_ui->pauseButton, &QPushButton::clicked, this, &MainWindow::onPauseButtonClicked);
-    connect(_ui->timeScaleDown, &QPushButton::clicked, this, &MainWindow::onTimeScaleDown);
-    connect(_ui->timeScaleUp, &QPushButton::clicked, this, &MainWindow::onTimeScaleUp);
-    connect(_ui->vpdivSelector, &QComboBox::currentIndexChanged, this, &MainWindow::onVpdivChanged);
-    connect(_ui->moveUp, &QPushButton::clicked, this, &MainWindow::onMoveUp);
-    connect(_ui->moveDown, &QPushButton::clicked, this, &MainWindow::onMoveDown);
-    connect(_ui->moveLeft, &QPushButton::clicked, this, &MainWindow::onMoveLeft);
-    connect(_ui->moveRight, &QPushButton::clicked, this, &MainWindow::onMoveRight);
-
-    connect(_ui->setTriggerButton, &QPushButton::clicked, this, &MainWindow::onSetTrigger);
-
-    connect(_core, &OscilloscopeCore::settingsUpdated, this, &MainWindow::onSettingsUpdated);
-    connect(_core, &OscilloscopeCore::updatePlot, this, &MainWindow::onPlotUpdate);
 
     QCPAxis *x = _ui->customPlot->xAxis;
     QCPAxis *y = _ui->customPlot->yAxis;
@@ -96,6 +92,11 @@ MainWindow::MainWindow(OscilloscopeCore *core, QWidget *parent)
     _ui->customPlot->axisRect()->setAutoMargins(QCP::msNone);
     _ui->customPlot->axisRect()->setMargins(QMargins(0, 0, 0, 0));
 
+    QPen graphPen = _ui->customPlot->graph(0)->pen();
+    graphPen.setWidth(2);
+    graphPen.setColor(QColor(255, 255, 0));
+    _ui->customPlot->graph(0)->setPen(graphPen);
+
     _updateXAxis();
     _updateYAxis();
 
@@ -103,16 +104,35 @@ MainWindow::MainWindow(OscilloscopeCore *core, QWidget *parent)
     _updateVGrid();
 }
 
-MainWindow::~MainWindow()
+void MainWindow::_connectSignals()
 {
-    delete _ui;
+    connect(_ui->connectButton, &QPushButton::clicked, this, &MainWindow::onConnectButtonClicked);
+    connect(_ui->pauseButton, &QPushButton::clicked, this, &MainWindow::onPauseButtonClicked);
+    connect(_ui->timeScaleDown, &QPushButton::clicked, this, &MainWindow::onTimeScaleDown);
+    connect(_ui->timeScaleUp, &QPushButton::clicked, this, &MainWindow::onTimeScaleUp);
+    connect(_ui->vpdivSelector, &QComboBox::currentIndexChanged, this, &MainWindow::onVpdivChanged);
+    connect(_ui->moveUp, &QPushButton::clicked, this, &MainWindow::onMoveUp);
+    connect(_ui->moveDown, &QPushButton::clicked, this, &MainWindow::onMoveDown);
+    connect(_ui->moveLeft, &QPushButton::clicked, this, &MainWindow::onMoveLeft);
+    connect(_ui->moveRight, &QPushButton::clicked, this, &MainWindow::onMoveRight);
+
+    connect(_ui->setTriggerButton, &QPushButton::clicked, this, &MainWindow::onSetTrigger);
+    connect(_ui->sampleRateSetButton, &QPushButton::clicked, this, &MainWindow::onSetSampRate);
+
+    connect(_core, &OscilloscopeCore::sampPeriodUpdated, this, &MainWindow::onSampPeriodUpdated);
+    connect(_core, &OscilloscopeCore::triggerUpdated, this, &MainWindow::onTriggerUpdated);
+    connect(_core, &OscilloscopeCore::updatePlot, this, &MainWindow::onPlotUpdate);
 }
 
 void MainWindow::onConnectButtonClicked()
 {
     qDebug() << centralWidget()->size();
 
-    qDebug() << "startConnection:" << _core->startConnection("COM6");
+    if (!_core->startConnection("COM6")) {
+        qCritical() << "Failed to start connection!";
+        return;
+    }
+    // onSetSampRate();
 }
 
 void MainWindow::onPauseButtonClicked()
@@ -127,9 +147,8 @@ void MainWindow::onPlotUpdate(const PlotData &plotData)
         return;
     }
 
-    _samplingPeriod = plotData.samplingPeriod;
-
     _ui->vppValLabel->setText(QString::number(plotData.vpp, 'f', 2) + " V");
+    _ui->avgValLabel->setText(QString::number(plotData.avg, 'f', 2) + " V");
     _ui->freqValLabel->setText(QString::number(plotData.freq, 'f', 0) + "Hz");
     _ui->customPlot->graph(0)->setData(plotData.timePoints, plotData.samples);
     _ui->customPlot->replot();
@@ -205,9 +224,30 @@ void MainWindow::onSetTrigger()
     _core->setTrigger(triggerMode, triggerVal);
 }
 
-void MainWindow::onSettingsUpdated(const DeviceSettings &deviceSettings)
+void MainWindow::onSetSampRate()
 {
-    qDebug() << "in triggerMode:" << deviceSettings.triggerMode << "triggerVal:" << deviceSettings.triggerVal;
+    quint8 sampRate = _ui->sampleRateSelector->currentIndex();
+    qDebug() << "out sampRate:" << sampRate;
+    _core->setSampRate(sampRate);
+}
+
+void MainWindow::onSampPeriodUpdated(double sampPeriod)
+{
+    _samplingPeriod = sampPeriod;
+    double uspdiv = sampPeriod * SAMPLES_COUNT / HGRID_CELL_COUNT;
+    int i = 0;
+    while (uspdiv - _uspdivVals[i + 1] >= 0 && i < _uspdivVals.length() - 1) {
+        i++;
+    }
+    _uspdivIndex = i;
+    _updateTimeScale();
+    _paused = false;
+    qDebug() << "onSampPeriodUpdated:" << sampPeriod;
+}
+
+void MainWindow::onTriggerUpdated(quint8 triggerMode, qint16 triggerVal)
+{
+    qDebug() << "in triggerMode:" << triggerMode << "triggerVal:" << triggerVal;
 }
 
 void MainWindow::_updateHGrid()
@@ -232,7 +272,13 @@ void MainWindow::_updateXAxis()
 {
     double absRange = _uspdiv * HGRID_CELL_COUNT / 2;
     _ui->customPlot->xAxis->setRange(-absRange + _hShift, absRange + _hShift);
-    _ui->timeScaleLabel->setText(QString::number(_uspdiv) + " us/div");
+    int timeVal = _uspdiv;
+    QString unit{"us/div"};
+    if (_uspdiv >= 1000) {
+        unit = "ms/div";
+        timeVal /= 1000;
+    }
+    _ui->timeScaleLabel->setText(QString::number(timeVal) + " " + unit);
 }
 
 void MainWindow::_updateYAxis()

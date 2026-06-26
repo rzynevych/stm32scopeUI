@@ -3,13 +3,18 @@
 #include <QSerialPortInfo>
 #include <QDebug>
 
-#define ADC_MAX_VOLTAGE 3.3
+#include <algorithm>
+
+#define MAX_SAMPLE_VOLTAGE 4.0
+#define MAX_SAMPLE_INT_VAL 4095
+#define SAMPLING_PERIOD_TO_SECONDS_COEFF 1e6
 
 OscilloscopeCore::OscilloscopeCore(QObject *parent)
     : QObject{parent}, _samplingDevice(new SamplingDevice(this))
 {
     connect(_samplingDevice, &SamplingDevice::samplesReceived, this, &OscilloscopeCore::onSamplesReceived);
-    connect(_samplingDevice, &SamplingDevice::settingsUpdated, this, &OscilloscopeCore::settingsUpdated);
+    connect(_samplingDevice, &SamplingDevice::sampPeriodUpdated, this, &OscilloscopeCore::onSampPeriodUpdated);
+    connect(_samplingDevice, &SamplingDevice::triggerUpdated, this, &OscilloscopeCore::triggerUpdated);
 
     QList<QSerialPortInfo> ports = QSerialPortInfo::availablePorts();
     for (auto &p : ports) {
@@ -27,32 +32,62 @@ bool OscilloscopeCore::setTrigger(quint8 triggerMode, qint16 triggerVal)
     return _samplingDevice->setTrigger(triggerMode, triggerVal);
 }
 
-void OscilloscopeCore::onSamplesReceived(const QByteArray &samples, double samplingPeriod)
+bool OscilloscopeCore::setSampRate(quint8 sampRate)
 {
-    _plotData.samplingPeriod = samplingPeriod;
+    return _samplingDevice->setSampRate(sampRate);
+}
+
+void OscilloscopeCore::onSampPeriodUpdated(double sampPeriod)
+{
+    _samplingPeriod = sampPeriod;
+    emit sampPeriodUpdated(_samplingPeriod);
+}
+
+static inline double rawSampleToVoltage(qint16 val)
+{
+    return 2 * MAX_SAMPLE_VOLTAGE * static_cast<double>(val)/MAX_SAMPLE_INT_VAL - MAX_SAMPLE_VOLTAGE;
+}
+
+void OscilloscopeCore::onSamplesReceived(const QList<qint16> &samples)
+{
     _plotData.timePoints.clear();
     _plotData.samples.clear();
-    double time = -samplingPeriod * samples.length()/2;
-    double vmin = 1000;
-    double vmax = -1000;
-    double avg = 0;
+    double time = -_samplingPeriod * samples.length()/2;
+    double vmin = rawSampleToVoltage(*std::min_element(samples.begin(), samples.end()));
+    double vmax = rawSampleToVoltage(*std::max_element(samples.begin(), samples.end()));
+    double vsum = 0;
+    double midrange = (vmax + vmin) / 2;
+
+    int prevPeriodPos = 0;
+    int periodPos = 0;
+    int periodSum = 0;
     int periodCounter = 0;
-    bool belowAvg = false;
+    bool belowMid = false;
     for (int i = 0; i < samples.size(); ++i) {
-        double val = ADC_MAX_VOLTAGE * static_cast<quint8>(samples[i])/255.0 - ADC_MAX_VOLTAGE/2.0;
+        double val = rawSampleToVoltage(samples[i]);
+        vsum += val;
+        // qDebug() << samples[i];
         if (val < vmin) vmin = val;
         if (val > vmax) vmax = val;
-        avg = (vmax + vmin) / 2;
-        if (val < avg) belowAvg = true;
-        if (belowAvg && val > avg) {
+        if (val < midrange) {
+            belowMid = true;
+        }
+        // find points of average crossing
+        if (belowMid && val > midrange) {
+            prevPeriodPos = periodPos;
+            periodPos = i;
+            belowMid = false;
+            if (periodCounter != 0) {
+                periodSum += periodPos - prevPeriodPos;
+            }
             periodCounter++;
-            belowAvg = false;
         }
         _plotData.samples.append(val);
         _plotData.timePoints.append(time);
-        time += samplingPeriod;
+        time += _samplingPeriod;
     }
     _plotData.vpp = vmax - vmin;
-    _plotData.freq = 1e6 * periodCounter / (samples.length() * samplingPeriod);
+    _plotData.avg = vsum/samples.size();
+    _plotData.freq = periodSum ? SAMPLING_PERIOD_TO_SECONDS_COEFF / (_samplingPeriod * periodSum / (periodCounter - 1)) : 0;
     emit updatePlot(_plotData);
 }
