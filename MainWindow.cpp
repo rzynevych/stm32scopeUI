@@ -30,21 +30,21 @@ MainWindow::~MainWindow()
 void MainWindow::_initControls()
 {
     QMap<int, QString> triggerModes{
-        {SamplingDevice::TRIGGER_MODE_AUTO, "Auto"},
-        {SamplingDevice::TRIGGER_MODE_NORMAL, "Normal"},
-        {SamplingDevice::TRIGGER_MODE_SINGLE, "Single"}
+        {DeviceProtocol::TRIGGER_MODE_AUTO, "Auto"},
+        {DeviceProtocol::TRIGGER_MODE_NORMAL, "Normal"},
+        {DeviceProtocol::TRIGGER_MODE_SINGLE, "Single"}
     };
 
     QMap<int, QString> triggerDirections{
-        {SamplingDevice::TRIGGER_DIRECTION_RISING, "Rise"},
-        {SamplingDevice::TRIGGER_DIRECTION_FALLING, "Fall"}
+        {DeviceProtocol::TRIGGER_DIRECTION_RISING, "Rise"},
+        {DeviceProtocol::TRIGGER_DIRECTION_FALLING, "Fall"}
     };
 
     QMap<int, QString> samplingRates{
-        {SamplingDevice::SR_2MSPS, "2MSa/s"},
-        {SamplingDevice::SR_1MSPS, "1MSa/s"},
-        {SamplingDevice::SR_100KSPS, "100KSa/s"},
-        {SamplingDevice::SR_10KSPS, "10KSa/s"}
+        {DeviceProtocol::SR_2MSPS, "2MSa/s"},
+        {DeviceProtocol::SR_1MSPS, "1MSa/s"},
+        {DeviceProtocol::SR_100KSPS, "100KSa/s"},
+        {DeviceProtocol::SR_10KSPS, "10KSa/s"}
     };
 
     QStringList vpdivStrVals;

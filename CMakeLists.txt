@@ -15,17 +15,17 @@ find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets PrintSupport Seri
 add_subdirectory(thirdparty/qcustomplot)
 
 set(PROJECT_SOURCES
-        main.cpp
-        OscilloscopeCore.h OscilloscopeCore.cpp
-        SamplingDevice.h SamplingDevice.cpp
-        MainWindow.h MainWindow.cpp MainWindow.ui
+    main.cpp
+    SamplingDeviceProtocol.h
+    SamplingDevice.h SamplingDevice.cpp
+    OscilloscopeCore.h OscilloscopeCore.cpp
+    MainWindow.h MainWindow.cpp MainWindow.ui
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
     qt_add_executable(stm32scopeUI
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
-        .gitignore
     )
 # Define target properties for Android with Qt 6 as:
 #    set_property(TARGET stm32scopeUI APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR

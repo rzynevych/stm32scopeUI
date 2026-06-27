@@ -3,21 +3,8 @@
 #include <QDebug>
 #include <cstring>
 
-#define HEADER_SIZE 2
-#define MSG_TYPE_SIZE 1
-#define DATA_LENGTH_SIZE 2
-#define METADATA_SIZE (DATA_LENGTH_SIZE)
-#define MAX_DATA_LENGTH 10000
-
-#define CMD_TYPE_SIZE 1
-#define SAMP_RATE_SIZE 1
-#define SAMPLING_PERIOD_SIZE 4
-#define TRIGGER_MODE_SIZE 1
-#define TRIGGER_VAL_SIZE 2
-#define TR_SETTING_MSG_LENGTH (HEADER_SIZE + MSG_TYPE_SIZE + TRIGGER_MODE_SIZE + TRIGGER_VAL_SIZE)
-#define SR_SETTING_MSG_LENGTH (HEADER_SIZE + MSG_TYPE_SIZE + SAMPLING_PERIOD_SIZE)
-
-#define SAMPLING_PERIOD_FACTOR 1e3
+using namespace DeviceProtocol;
+using namespace ParsingProtocol;
 
 static quint8 _header[HEADER_SIZE]{0xAA, 0xBB};
 
@@ -71,7 +58,7 @@ bool SamplingDevice::setSampRate(quint8 sampRate)
     return len == offset;
 }
 
-SamplingDevice::ParsingResult SamplingDevice::_parsingIteration()
+ParsingProtocol::ParsingResult SamplingDevice::_parsingIteration()
 {
     qsizetype index;
     quint8 msgType;
