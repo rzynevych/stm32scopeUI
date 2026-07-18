@@ -37,6 +37,9 @@
       </item>
       <item>
        <widget class="QPushButton" name="connectButton">
+        <property name="enabled">
+         <bool>false</bool>
+        </property>
         <property name="locale">
          <locale language="English" country="Barbados"/>
         </property>
@@ -60,6 +63,9 @@
       </item>
       <item>
        <widget class="QPushButton" name="pauseButton">
+        <property name="enabled">
+         <bool>false</bool>
+        </property>
         <property name="autoFillBackground">
          <bool>false</bool>
         </property>
@@ -67,7 +73,7 @@
          <string notr="true"/>
         </property>
         <property name="text">
-         <string>Pause</string>
+         <string>Run</string>
         </property>
        </widget>
       </item>

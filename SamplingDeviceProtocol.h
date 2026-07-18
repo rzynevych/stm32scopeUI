@@ -21,6 +21,12 @@ enum SampRateVal {
     SR_10KSPS
 };
 
+inline constexpr int    SAMPLES_COUNT{1000};
+inline constexpr int    V_TO_MV_FACTOR{1000};
+inline constexpr double MAX_SAMPLE_VOLTAGE{4.0};
+inline constexpr int    MAX_SAMPLE_INT_VAL{4095};
+inline constexpr double SAMPLING_PERIOD_TO_SECONDS_COEFF{1e6};
+
 } // namespace DeviceProtocol
 
 namespace ParsingProtocol {
@@ -52,11 +58,19 @@ enum CmdType {
     CMD_TYPE_SAMP_RATE
 };
 
+inline constexpr int HEADER_BYTE1{0xAA};
+inline constexpr int HEADER_BYTE2{0xBB};
+inline constexpr int FOOTER_BYTE1{0xCC};
+inline constexpr int FOOTER_BYTE2{0xDD};
+
 inline constexpr int HEADER_SIZE{2};
+inline constexpr int FOOTER_SIZE{2};
 inline constexpr int MSG_TYPE_SIZE{1};
+inline constexpr int SEQ_SIZE{1};
 inline constexpr int DATA_LENGTH_SIZE{2};
-inline constexpr int METADATA_SIZE{DATA_LENGTH_SIZE};
-inline constexpr int MAX_DATA_LENGTH{10000};
+inline constexpr int TRIGGER_SEARCH_TIME_SIZE{4};
+inline constexpr int METADATA_SIZE{SEQ_SIZE + DATA_LENGTH_SIZE + TRIGGER_SEARCH_TIME_SIZE};
+inline constexpr int SAMPLE_SIZE{2};
 
 inline constexpr int CMD_TYPE_SIZE{1};
 inline constexpr int SAMP_RATE_SIZE{1};

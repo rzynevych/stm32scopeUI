@@ -6,7 +6,7 @@
 using namespace DeviceProtocol;
 using namespace ParsingProtocol;
 
-static quint8 _header[HEADER_SIZE]{0xAA, 0xBB};
+static quint8 _header[HEADER_SIZE]{HEADER_BYTE1, HEADER_BYTE2};
 
 SamplingDevice::SamplingDevice(QObject *parent)
     : QObject{parent}
@@ -29,12 +29,13 @@ void SamplingDevice::onDataReceived()
     ParsingResult res;
     do {
         res = _parsingIteration();
+        // qDebug() << _parserState << res;
     } while (res != PARSING_DATA_END);
 }
 
-bool SamplingDevice::setTrigger(quint8 triggerMode, qint16 triggerVal)
+bool SamplingDevice::setTrigger(quint8 triggerMode, quint8 triggerDirection, qint16 triggerVal)
 {
-    _deviceSettings.triggerMode = triggerMode;
+    _deviceSettings.triggerMode = triggerMode | triggerDirection << 7;
     _deviceSettings.triggerVal = triggerVal;
     int offset = HEADER_SIZE;
     _outMsgBuff[offset] = CMD_TYPE_TRIGGER;
@@ -61,7 +62,6 @@ bool SamplingDevice::setSampRate(quint8 sampRate)
 ParsingProtocol::ParsingResult SamplingDevice::_parsingIteration()
 {
     qsizetype index;
-    quint8 msgType;
     size_t offset;
     QList<qint16> samples;
     switch (_parserState) {
@@ -77,14 +77,14 @@ ParsingProtocol::ParsingResult SamplingDevice::_parsingIteration()
     case PARSING_MSG_TYPE:
         if (_msgBuff.length() < HEADER_SIZE + MSG_TYPE_SIZE)
             return PARSING_DATA_END;
-        msgType = _msgBuff[HEADER_SIZE];
-        if (msgType == MSG_TYPE_DATA) {
+        _msgType = _msgBuff[HEADER_SIZE];
+        if (_msgType == MSG_TYPE_DATA) {
             _parserState = PARSING_METADATA;
             return PARSING_CONTINUE;
-        } else if (msgType == MSG_TYPE_TR_SETTING) {
+        } else if (_msgType == MSG_TYPE_TR_SETTING) {
             _parserState = PARSING_TR_SETTING;
             return PARSING_CONTINUE;
-        } else if (msgType == MSG_TYPE_SR_SETTING) {
+        } else if (_msgType == MSG_TYPE_SR_SETTING) {
             _parserState = PARSING_SR_SETTING;
             return PARSING_CONTINUE;
         } else {
@@ -97,8 +97,16 @@ ParsingProtocol::ParsingResult SamplingDevice::_parsingIteration()
             return PARSING_DATA_END;
         }
         offset = HEADER_SIZE + MSG_TYPE_SIZE;
+        _seq = _msgBuff[offset];
+        offset += SEQ_SIZE;
+        // qDebug() << _seq;
         memcpy(&_dataLength, _msgBuff.data() + offset, DATA_LENGTH_SIZE);
-        if (_dataLength > MAX_DATA_LENGTH || _dataLength > _msgBuff.length() - HEADER_SIZE - METADATA_SIZE) {
+        // qDebug() << _dataLength;
+        offset += DATA_LENGTH_SIZE;
+        quint32 time;
+        memcpy(&time, _msgBuff.data() + offset, TRIGGER_SEARCH_TIME_SIZE);
+        // qDebug() << time;
+        if (_dataLength != SAMPLES_COUNT * SAMPLE_SIZE) {
             _msgBuff.remove(0, HEADER_SIZE);
             _parserState = PARSING_HEADER;
             return PARSING_ERROR;
@@ -107,14 +115,16 @@ ParsingProtocol::ParsingResult SamplingDevice::_parsingIteration()
         return PARSING_CONTINUE;
     case PARSING_DATA:
         offset = HEADER_SIZE + MSG_TYPE_SIZE + METADATA_SIZE;
-        if (_msgBuff.length() < offset + _dataLength) {
+        if (_msgBuff.length() < offset + _dataLength + FOOTER_SIZE) {
             return PARSING_DATA_END;
+        }
+        if (quint8(_msgBuff[offset + _dataLength]) != FOOTER_BYTE1 || quint8(_msgBuff[offset + _dataLength + 1]) != FOOTER_BYTE2) {
+            _msgBuff.remove(0, HEADER_SIZE);
+            _parserState = PARSING_HEADER;
+            return PARSING_ERROR;
         }
         samples.resize(_dataLength / sizeof(qint16));
         memcpy(samples.data(), _msgBuff.data() + offset, _dataLength);
-        quint32 time;
-        memcpy(&time, _msgBuff.data() + offset + _dataLength, 4);
-        // qDebug() << time;
         emit samplesReceived(samples);
         _msgBuff.remove(0, offset + _dataLength);
         _parserState = PARSING_HEADER;

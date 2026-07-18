@@ -5,21 +5,29 @@
 
 #include <algorithm>
 
-#define MAX_SAMPLE_VOLTAGE 4.0
-#define MAX_SAMPLE_INT_VAL 4095
-#define SAMPLING_PERIOD_TO_SECONDS_COEFF 1e6
+using namespace DeviceProtocol;
 
 OscilloscopeCore::OscilloscopeCore(QObject *parent)
     : QObject{parent}, _samplingDevice(new SamplingDevice(this))
 {
-    connect(_samplingDevice, &SamplingDevice::samplesReceived, this, &OscilloscopeCore::onSamplesReceived);
-    connect(_samplingDevice, &SamplingDevice::sampPeriodUpdated, this, &OscilloscopeCore::onSampPeriodUpdated);
+    connect(_samplingDevice, &SamplingDevice::samplesReceived, this, &OscilloscopeCore::_onSamplesReceived);
+    connect(_samplingDevice, &SamplingDevice::sampPeriodUpdated, this, &OscilloscopeCore::_onSampPeriodUpdated);
     connect(_samplingDevice, &SamplingDevice::triggerUpdated, this, &OscilloscopeCore::triggerUpdated);
+    connect(&_availablePortsCheckTimer, &QTimer::timeout, this, &OscilloscopeCore::_checkAvailablePorts);
 
+    _availablePortsCheckTimer.setInterval(1000);
+    _availablePortsCheckTimer.start();
+}
+
+void OscilloscopeCore::_checkAvailablePorts()
+{
     QList<QSerialPortInfo> ports = QSerialPortInfo::availablePorts();
+
+    _availablePorts.clear();
     for (auto &p : ports) {
         _availablePorts.append(p.portName());
     }
+    emit availablePortsUpdated(_availablePorts);
 }
 
 bool OscilloscopeCore::startConnection(const QString &portName)
@@ -27,9 +35,9 @@ bool OscilloscopeCore::startConnection(const QString &portName)
     return _samplingDevice->startConnection(portName);
 }
 
-bool OscilloscopeCore::setTrigger(quint8 triggerMode, qint16 triggerVal)
+bool OscilloscopeCore::setTrigger(quint8 triggerMode, quint8 triggerDirection, qint16 triggerVal)
 {
-    return _samplingDevice->setTrigger(triggerMode, triggerVal);
+    return _samplingDevice->setTrigger(triggerMode, triggerDirection, triggerVal);
 }
 
 bool OscilloscopeCore::setSampRate(quint8 sampRate)
@@ -37,7 +45,7 @@ bool OscilloscopeCore::setSampRate(quint8 sampRate)
     return _samplingDevice->setSampRate(sampRate);
 }
 
-void OscilloscopeCore::onSampPeriodUpdated(double sampPeriod)
+void OscilloscopeCore::_onSampPeriodUpdated(double sampPeriod)
 {
     _samplingPeriod = sampPeriod;
     emit sampPeriodUpdated(_samplingPeriod);
@@ -48,7 +56,7 @@ static inline double rawSampleToVoltage(qint16 val)
     return 2 * MAX_SAMPLE_VOLTAGE * static_cast<double>(val)/MAX_SAMPLE_INT_VAL - MAX_SAMPLE_VOLTAGE;
 }
 
-void OscilloscopeCore::onSamplesReceived(const QList<qint16> &samples)
+void OscilloscopeCore::_onSamplesReceived(const QList<qint16> &samples)
 {
     _plotData.timePoints.clear();
     _plotData.samples.clear();
@@ -89,5 +97,5 @@ void OscilloscopeCore::onSamplesReceived(const QList<qint16> &samples)
     _plotData.vpp = vmax - vmin;
     _plotData.avg = vsum/samples.size();
     _plotData.freq = periodSum ? SAMPLING_PERIOD_TO_SECONDS_COEFF / (_samplingPeriod * periodSum / (periodCounter - 1)) : 0;
-    emit updatePlot(_plotData);
+    emit plotDataReady(_plotData);
 }

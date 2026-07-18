@@ -24,7 +24,7 @@ public:
 
     explicit SamplingDevice(QObject *parent = nullptr);
     bool startConnection(const QString &portName);
-    bool setTrigger(quint8 triggerMode, qint16 triggerVal);
+    bool setTrigger(quint8 triggerMode, quint8 triggerDirection, qint16 triggerVal);
     bool setSampRate(quint8 sampRate);
 
 signals:
@@ -41,7 +41,8 @@ private:
     QSerialPort *_serialPort;
     QByteArray _msgBuff;
     ParsingProtocol::ParserState _parserState{};
-    quint8  _msgType{0xFF};
+    quint8  _msgType;
+    quint8  _seq;
     quint32 _samplingPeriod;
     quint16 _dataLength;
     DeviceSettings _deviceSettings{DeviceProtocol::SR_2MSPS, DeviceProtocol::TRIGGER_MODE_AUTO, 0};
