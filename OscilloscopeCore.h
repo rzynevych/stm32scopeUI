@@ -8,8 +8,8 @@
 
 struct PlotData
 {
-    QList<double> timePoints;
-    QList<double> samples;
+    QVector<double> timePoints;
+    QVector<double> samples;
     double vpp;
     double avg;
     double freq;
@@ -20,13 +20,18 @@ Q_DECLARE_METATYPE(PlotData);
 class OscilloscopeCore : public QObject
 {
     Q_OBJECT
+    static constexpr int HYSTERESIS_FACTOR{20}; // for frequency measurement
+
 public:
     explicit OscilloscopeCore(QObject *parent = nullptr);
 
     bool startConnection(const QString &portName);
+    void stopConnection();
     const QList<QString> &availablePorts() { return _availablePorts; }
     bool setTrigger(quint8 triggerMode, quint8 triggerDirection, qint16 triggerVal);
     bool setSampRate(quint8 sampRate);
+
+    inline bool isConnected() { return _connected; }
 
 signals:
     void availablePortsUpdated(const QList<QString> &availablePorts);
@@ -36,7 +41,7 @@ signals:
 
 private slots:
     void _onSampPeriodUpdated(double sampPeriod);
-    void _onSamplesReceived(const QList<qint16> &samples);
+    void _onSamplesReceived(const QVector<qint16> &samples);
     void _checkAvailablePorts();
 
 private:
@@ -45,6 +50,7 @@ private:
     PlotData _plotData;
     QTimer _availablePortsCheckTimer;
     double _samplingPeriod{0.5};
+    bool   _connected{false};
 };
 
 #endif // OSCILLOSCOPECORE_H

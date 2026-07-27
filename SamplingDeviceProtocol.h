@@ -55,7 +55,8 @@ enum MsgType {
 
 enum CmdType {
     CMD_TYPE_TRIGGER,
-    CMD_TYPE_SAMP_RATE
+    CMD_TYPE_SAMP_RATE,
+    CMD_TYPE_DISCONNECT
 };
 
 inline constexpr int HEADER_BYTE1{0xAA};

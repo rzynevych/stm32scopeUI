@@ -23,12 +23,14 @@ class SamplingDevice : public QObject
 public:
 
     explicit SamplingDevice(QObject *parent = nullptr);
+    ~SamplingDevice();
     bool startConnection(const QString &portName);
+    void stopConnection();
     bool setTrigger(quint8 triggerMode, quint8 triggerDirection, qint16 triggerVal);
     bool setSampRate(quint8 sampRate);
 
 signals:
-    void samplesReceived(const QList<qint16> &samples);
+    void samplesReceived(const QVector<qint16> &samples);
     void sampPeriodUpdated(double sampPeriod);
     void triggerUpdated(quint8 triggerMode, qint16 triggerVal);
 
@@ -40,6 +42,7 @@ private:
 
     QSerialPort *_serialPort;
     QByteArray _msgBuff;
+    QVector<qint16> _samples;
     ParsingProtocol::ParserState _parserState{};
     quint8  _msgType;
     quint8  _seq;

@@ -17,6 +17,9 @@ OscilloscopeCore::OscilloscopeCore(QObject *parent)
 
     _availablePortsCheckTimer.setInterval(1000);
     _availablePortsCheckTimer.start();
+
+    _plotData.timePoints.resize(SAMPLES_COUNT);
+    _plotData.samples.resize(SAMPLES_COUNT);
 }
 
 void OscilloscopeCore::_checkAvailablePorts()
@@ -32,7 +35,14 @@ void OscilloscopeCore::_checkAvailablePorts()
 
 bool OscilloscopeCore::startConnection(const QString &portName)
 {
-    return _samplingDevice->startConnection(portName);
+    _connected = _samplingDevice->startConnection(portName);
+    return _connected;
+}
+
+void OscilloscopeCore::stopConnection()
+{
+    _connected = false;
+    _samplingDevice->stopConnection();
 }
 
 bool OscilloscopeCore::setTrigger(quint8 triggerMode, quint8 triggerDirection, qint16 triggerVal)
@@ -58,40 +68,39 @@ static inline double rawSampleToVoltage(qint16 val)
 
 void OscilloscopeCore::_onSamplesReceived(const QList<qint16> &samples)
 {
-    _plotData.timePoints.clear();
-    _plotData.samples.clear();
+
     double time = -_samplingPeriod * samples.length()/2;
     double vmin = rawSampleToVoltage(*std::min_element(samples.begin(), samples.end()));
     double vmax = rawSampleToVoltage(*std::max_element(samples.begin(), samples.end()));
     double vsum = 0;
     double midrange = (vmax + vmin) / 2;
+    double hyst = (vmax - vmin) / HYSTERESIS_FACTOR;
+    double tresholdLow = midrange - hyst;
+    double tresholdHigh = midrange + hyst;
 
     int prevPeriodPos = 0;
     int periodPos = 0;
     int periodSum = 0;
     int periodCounter = 0;
-    bool belowMid = false;
+    bool belowLow = false;
     for (int i = 0; i < samples.size(); ++i) {
         double val = rawSampleToVoltage(samples[i]);
         vsum += val;
-        // qDebug() << samples[i];
-        if (val < vmin) vmin = val;
-        if (val > vmax) vmax = val;
-        if (val < midrange) {
-            belowMid = true;
+        if (val < tresholdLow) {
+            belowLow = true;
         }
         // find points of average crossing
-        if (belowMid && val > midrange) {
+        if (belowLow && val > tresholdHigh) {
             prevPeriodPos = periodPos;
             periodPos = i;
-            belowMid = false;
+            belowLow = false;
             if (periodCounter != 0) {
                 periodSum += periodPos - prevPeriodPos;
             }
             periodCounter++;
         }
-        _plotData.samples.append(val);
-        _plotData.timePoints.append(time);
+        _plotData.samples[i] = val;
+        _plotData.timePoints[i] = time;
         time += _samplingPeriod;
     }
     _plotData.vpp = vmax - vmin;

@@ -14,12 +14,34 @@ SamplingDevice::SamplingDevice(QObject *parent)
     _serialPort = new QSerialPort(this);
     memcpy(_outMsgBuff, _header, HEADER_SIZE);
     connect(_serialPort, &QSerialPort::readyRead, this, &SamplingDevice::onDataReceived);
+
+    _samples.resize(SAMPLES_COUNT);
+}
+
+SamplingDevice::~SamplingDevice()
+{
+    if (_serialPort->isOpen()) {
+        stopConnection();
+    }
 }
 
 bool SamplingDevice::startConnection(const QString &portName)
 {
     _serialPort->setPortName(portName);
     return _serialPort->open(QIODevice::ReadWrite);
+}
+
+void SamplingDevice::stopConnection()
+{
+    int offset = HEADER_SIZE;
+    _outMsgBuff[offset] = CMD_TYPE_DISCONNECT;
+    offset += CMD_TYPE_SIZE;
+    quint64 len = _serialPort->write(reinterpret_cast<char *>(_outMsgBuff), offset);
+    bool written = _serialPort->waitForBytesWritten();
+    if (!written || len != offset) {
+        qCritical() << "Failed to send disconnect message";
+    }
+    _serialPort->close();
 }
 
 void SamplingDevice::onDataReceived()
@@ -63,7 +85,6 @@ ParsingProtocol::ParsingResult SamplingDevice::_parsingIteration()
 {
     qsizetype index;
     size_t offset;
-    QList<qint16> samples;
     switch (_parserState) {
     case PARSING_HEADER:
         index = _msgBuff.indexOf(QByteArrayView(_header, HEADER_SIZE));
@@ -123,10 +144,9 @@ ParsingProtocol::ParsingResult SamplingDevice::_parsingIteration()
             _parserState = PARSING_HEADER;
             return PARSING_ERROR;
         }
-        samples.resize(_dataLength / sizeof(qint16));
-        memcpy(samples.data(), _msgBuff.data() + offset, _dataLength);
-        emit samplesReceived(samples);
-        _msgBuff.remove(0, offset + _dataLength);
+        memcpy(_samples.data(), _msgBuff.data() + offset, _dataLength);
+        emit samplesReceived(_samples);
+        _msgBuff.remove(0, offset + _dataLength + FOOTER_SIZE);
         _parserState = PARSING_HEADER;
         return PARSING_SUCCESS;
     case PARSING_TR_SETTING:

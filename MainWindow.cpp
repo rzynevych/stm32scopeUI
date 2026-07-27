@@ -129,15 +129,20 @@ void MainWindow::_connectSignals()
 
 void MainWindow::_onConnectButtonClicked()
 {
-    qDebug() << centralWidget()->size();
-
     QString portName = _ui->portSelector->currentText();
-    if (_core->startConnection(portName)) {
-        _onSetSampRate();
-        _ui->statusBar->showMessage("Connected to " + portName);
+    if (_core->isConnected()) {
+        _core->stopConnection();
+        _ui->statusBar->showMessage("Disconnected");
+        _ui->connectButton->setText("Connect");
     } else {
-        qCritical() << "Failed to start connection!";
-        return;
+        if (_core->startConnection(portName)) {
+            _onSetSampRate();
+            _ui->statusBar->showMessage("Connected to " + portName);
+            _ui->connectButton->setText("Disconnect");
+        } else {
+            _ui->statusBar->showMessage("Failed to start connection!");
+            return;
+        }
     }
 }
 
