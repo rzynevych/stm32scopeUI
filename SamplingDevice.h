@@ -28,6 +28,7 @@ public:
     void stopConnection();
     bool setTrigger(quint8 triggerMode, quint8 triggerDirection, qint16 triggerVal);
     bool setSampRate(quint8 sampRate);
+    qint64 sendMsg(quint64 len);
 
 signals:
     void samplesReceived(const QVector<qint16> &samples);
@@ -39,6 +40,12 @@ private slots:
 
 private:
     ParsingProtocol::ParsingResult _parsingIteration();
+    ParsingProtocol::ParsingResult _parseHeader();
+    ParsingProtocol::ParsingResult _parseMsgType();
+    ParsingProtocol::ParsingResult _parseMetadata();
+    ParsingProtocol::ParsingResult _parseData();
+    ParsingProtocol::ParsingResult _parseTriggerSetting();
+    ParsingProtocol::ParsingResult _parseSampRateSetting();
 
     QSerialPort *_serialPort;
     QByteArray _msgBuff;

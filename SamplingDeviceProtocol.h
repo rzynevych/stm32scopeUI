@@ -73,6 +73,7 @@ inline constexpr int TRIGGER_SEARCH_TIME_SIZE{4};
 inline constexpr int METADATA_SIZE{SEQ_SIZE + DATA_LENGTH_SIZE + TRIGGER_SEARCH_TIME_SIZE};
 inline constexpr int SAMPLE_SIZE{2};
 
+inline constexpr int CMD_LEN_SIZE{1};
 inline constexpr int CMD_TYPE_SIZE{1};
 inline constexpr int SAMP_RATE_SIZE{1};
 inline constexpr int SAMPLING_PERIOD_SIZE{4};
