@@ -79,6 +79,7 @@ inline constexpr int SAMP_RATE_SIZE{1};
 inline constexpr int SAMPLING_PERIOD_SIZE{4};
 inline constexpr int TRIGGER_MODE_SIZE{1};
 inline constexpr int TRIGGER_VAL_SIZE{2};
+inline constexpr int CRC8_SIZE{1};
 inline constexpr int TR_SETTING_MSG_LENGTH{HEADER_SIZE + MSG_TYPE_SIZE + TRIGGER_MODE_SIZE + TRIGGER_VAL_SIZE};
 inline constexpr int SR_SETTING_MSG_LENGTH{HEADER_SIZE + MSG_TYPE_SIZE + SAMPLING_PERIOD_SIZE};
 

@@ -40,7 +40,7 @@ void SamplingDevice::stopConnection()
     offset += CMD_TYPE_SIZE;
     quint64 len = sendMsg(offset);
     bool written = _serialPort->waitForBytesWritten();
-    if (!written || len != offset) {
+    if (!written || len != offset + CRC8_SIZE) {
         qCritical() << "Failed to send disconnect message";
     }
     _serialPort->close();
@@ -76,7 +76,7 @@ qint64 SamplingDevice::sendMsg(quint64 len)
 {
     int offset = HEADER_SIZE + CMD_LEN_SIZE;
     _outMsgBuff[len] = crc8(_outMsgBuff + offset, len - offset);
-    return _serialPort->write(reinterpret_cast<char *>(_outMsgBuff), len + 1);
+    return _serialPort->write(reinterpret_cast<char *>(_outMsgBuff), len + CRC8_SIZE);
 }
 
 bool SamplingDevice::setTrigger(quint8 triggerMode, quint8 triggerDirection, qint16 triggerVal)

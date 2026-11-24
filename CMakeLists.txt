@@ -22,10 +22,16 @@ set(PROJECT_SOURCES
     MainWindow.h MainWindow.cpp MainWindow.ui
 )
 
+if(WIN32)
+    set(RESOURCE_FILES "${CMAKE_CURRENT_SOURCE_DIR}/resources.rc")
+endif()
+
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
     qt_add_executable(stm32scopeUI
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
+        resources.qrc
+        ${RESOURCE_FILES}
     )
 # Define target properties for Android with Qt 6 as:
 #    set_property(TARGET stm32scopeUI APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR

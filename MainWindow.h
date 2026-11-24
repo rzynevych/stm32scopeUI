@@ -55,7 +55,7 @@ private:
     Ui::MainWindow *_ui;
     OscilloscopeCore *_core;
     QList<double> _vpdivVals{1, 0.5, 0.2, 0.1, 0.05};
-    QList<double> _uspdivVals{10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000};
+    QList<double> _uspdivVals{1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000};
     bool   _paused{true};
     int    _uspdivIndex;
     double _samplingPeriod{0.5}; // in microseconds
