@@ -83,6 +83,8 @@ inline constexpr int CRC8_SIZE{1};
 inline constexpr int TR_SETTING_MSG_LENGTH{HEADER_SIZE + MSG_TYPE_SIZE + TRIGGER_MODE_SIZE + TRIGGER_VAL_SIZE};
 inline constexpr int SR_SETTING_MSG_LENGTH{HEADER_SIZE + MSG_TYPE_SIZE + SAMPLING_PERIOD_SIZE};
 
+inline constexpr int DISCONNECT_CMD_TIMEOUT_MS{200};
+
 inline constexpr double SAMPLING_PERIOD_FACTOR {1e3};
 
 } // namespace ParsingProtocol

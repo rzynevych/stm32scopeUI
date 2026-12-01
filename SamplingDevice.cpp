@@ -14,6 +14,25 @@ SamplingDevice::SamplingDevice(QObject *parent)
     _serialPort = new QSerialPort(this);
     memcpy(_outMsgBuff, _header, HEADER_SIZE);
     connect(_serialPort, &QSerialPort::readyRead, this, &SamplingDevice::onDataReceived);
+    connect(_serialPort, &QSerialPort::errorOccurred, this,
+            [this](QSerialPort::SerialPortError error) {
+                if (error == QSerialPort::NoError) {
+                    return;
+                }
+
+                const QString message = _serialPort->errorString();
+                emit serialErrorOccurred(error, message);
+
+                // Qt reports an unexpectedly removed/open-resource failure as ResourceError.
+                if (error == QSerialPort::ResourceError) {
+                    if (_serialPort->isOpen()) {
+                        _serialPort->close();
+                    }
+                    _msgBuff.clear();
+                    _parserState = PARSING_HEADER;
+                    emit connectionLost(message);
+                }
+            });
 
     _samples.resize(SAMPLES_COUNT);
 }
@@ -33,13 +52,17 @@ bool SamplingDevice::startConnection(const QString &portName)
 
 void SamplingDevice::stopConnection()
 {
+    if (!_serialPort->isOpen()) {
+        return;
+    }
+
     int offset = HEADER_SIZE;
     _outMsgBuff[offset] = CMD_TYPE_SIZE;
     offset += CMD_LEN_SIZE;
     _outMsgBuff[offset] = CMD_TYPE_DISCONNECT;
     offset += CMD_TYPE_SIZE;
     quint64 len = sendMsg(offset);
-    bool written = _serialPort->waitForBytesWritten();
+    bool written = _serialPort->waitForBytesWritten(DISCONNECT_CMD_TIMEOUT_MS);
     if (!written || len != offset + CRC8_SIZE) {
         qCritical() << "Failed to send disconnect message";
     }

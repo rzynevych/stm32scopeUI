@@ -39,6 +39,8 @@ private slots:
     void _onAvailablePortsUpdated(const QList<QString> &availablePorts);
     void _onSampPeriodUpdated(double sampPeriod);
     void _onTriggerUpdated(quint8 triggerMode, qint16 triggerVal);
+    void _onSerialErrorOccurred(QSerialPort::SerialPortError error, const QString &message);
+    void _onConnectionLost(const QString &message);
 
 private:
     void _initControls();

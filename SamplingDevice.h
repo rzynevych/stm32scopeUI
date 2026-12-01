@@ -34,6 +34,8 @@ signals:
     void samplesReceived(const QVector<qint16> &samples);
     void sampPeriodUpdated(double sampPeriod);
     void triggerUpdated(quint8 triggerMode, qint16 triggerVal);
+    void serialErrorOccurred(QSerialPort::SerialPortError error, const QString &message);
+    void connectionLost(const QString &message);
 
 private slots:
     void onDataReceived();

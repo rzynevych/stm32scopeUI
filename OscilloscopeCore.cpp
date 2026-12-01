@@ -13,6 +13,8 @@ OscilloscopeCore::OscilloscopeCore(QObject *parent)
     connect(_samplingDevice, &SamplingDevice::samplesReceived, this, &OscilloscopeCore::_onSamplesReceived);
     connect(_samplingDevice, &SamplingDevice::sampPeriodUpdated, this, &OscilloscopeCore::_onSampPeriodUpdated);
     connect(_samplingDevice, &SamplingDevice::triggerUpdated, this, &OscilloscopeCore::triggerUpdated);
+    connect(_samplingDevice, &SamplingDevice::serialErrorOccurred, this, &OscilloscopeCore::serialErrorOccurred);
+    connect(_samplingDevice, &SamplingDevice::connectionLost, this, &OscilloscopeCore::_onDeviceConnectionLost);
     connect(&_availablePortsCheckTimer, &QTimer::timeout, this, &OscilloscopeCore::_checkAvailablePorts);
 
     _availablePortsCheckTimer.setInterval(1000);
@@ -26,10 +28,16 @@ void OscilloscopeCore::_checkAvailablePorts()
 {
     QList<QSerialPortInfo> ports = QSerialPortInfo::availablePorts();
 
-    _availablePorts.clear();
+    QList<QString> availablePorts;
     for (auto &p : ports) {
-        _availablePorts.append(p.portName());
+        availablePorts.append(p.portName());
     }
+
+    if (availablePorts == _availablePorts) {
+        return;
+    }
+
+    _availablePorts = availablePorts;
     emit availablePortsUpdated(_availablePorts);
 }
 
@@ -43,6 +51,15 @@ void OscilloscopeCore::stopConnection()
 {
     _connected = false;
     _samplingDevice->stopConnection();
+}
+
+void OscilloscopeCore::_onDeviceConnectionLost(const QString &message)
+{
+    if (!_connected) {
+        return;
+    }
+    _connected = false;
+    emit connectionLost(message);
 }
 
 bool OscilloscopeCore::setTrigger(quint8 triggerMode, quint8 triggerDirection, qint16 triggerVal)

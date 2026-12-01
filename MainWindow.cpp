@@ -3,6 +3,7 @@
 #include "qcustomplot.h"
 
 #include <QDebug>
+#include <QSignalBlocker>
 #include <algorithm>
 
 using namespace DeviceProtocol;
@@ -124,6 +125,8 @@ void MainWindow::_connectSignals()
     connect(_core, &OscilloscopeCore::availablePortsUpdated, this, &MainWindow::_onAvailablePortsUpdated);
     connect(_core, &OscilloscopeCore::sampPeriodUpdated, this, &MainWindow::_onSampPeriodUpdated);
     connect(_core, &OscilloscopeCore::triggerUpdated, this, &MainWindow::_onTriggerUpdated);
+    connect(_core, &OscilloscopeCore::serialErrorOccurred, this, &MainWindow::_onSerialErrorOccurred);
+    connect(_core, &OscilloscopeCore::connectionLost, this, &MainWindow::_onConnectionLost);
     connect(_core, &OscilloscopeCore::plotDataReady, this, &MainWindow::onPlotDataReady);
 }
 
@@ -254,8 +257,16 @@ void MainWindow::_onSetSampRate()
 
 void MainWindow::_onAvailablePortsUpdated(const QList<QString> &availablePorts)
 {
+    const QString selectedPort = _ui->portSelector->currentText();
+    const QSignalBlocker blocker(_ui->portSelector);
     _ui->portSelector->clear();
-    _ui->portSelector->addItems(_core->availablePorts());
+    _ui->portSelector->addItems(availablePorts);
+
+    const int selectedIndex = _ui->portSelector->findText(selectedPort);
+    if (selectedIndex >= 0) {
+        _ui->portSelector->setCurrentIndex(selectedIndex);
+    }
+
     _ui->connectButton->setEnabled(availablePorts.length() > 0);
 }
 
@@ -264,7 +275,7 @@ void MainWindow::_onSampPeriodUpdated(double sampPeriod)
     _samplingPeriod = sampPeriod;
     double uspdiv = sampPeriod * SAMPLES_COUNT / HGRID_CELL_COUNT;
     int i = 0;
-    while (uspdiv - _uspdivVals[i + 1] >= 0 && i < _uspdivVals.length() - 1) {
+    while (i < _uspdivVals.length() - 1 && uspdiv - _uspdivVals[i + 1] >= 0) {
         i++;
     }
     _uspdivIndex = i;
@@ -277,6 +288,19 @@ void MainWindow::_onSampPeriodUpdated(double sampPeriod)
 void MainWindow::_onTriggerUpdated(quint8 triggerMode, qint16 triggerVal)
 {
     qDebug() << "in triggerMode:" << triggerMode << "triggerVal:" << triggerVal;
+}
+
+void MainWindow::_onSerialErrorOccurred(QSerialPort::SerialPortError error, const QString &message)
+{
+    qWarning() << "Serial port error" << error << message;
+    _ui->statusBar->showMessage("Serial port error: " + message);
+}
+
+void MainWindow::_onConnectionLost(const QString &message)
+{
+    _ui->connectButton->setText("Connect");
+    _ui->connectButton->setEnabled(!_core->availablePorts().isEmpty());
+    _ui->statusBar->showMessage("Serial device disconnected: " + message);
 }
 
 void MainWindow::_updateHGrid()
