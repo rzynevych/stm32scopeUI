@@ -8,4 +8,10 @@ target_include_directories(qcustomplot PUBLIC
 
 target_compile_definitions(qcustomplot PUBLIC QCUSTOMPLOT_USE_OPENGL)
 
-target_link_libraries(qcustomplot PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt6::OpenGL opengl32 Qt6::OpenGLWidgets Qt${QT_VERSION_MAJOR}::PrintSupport)
+target_link_libraries(qcustomplot PRIVATE
+    Qt6::Core
+    Qt6::OpenGL
+    Qt6::OpenGLWidgets
+    Qt6::PrintSupport
+    OpenGL::GL
+)

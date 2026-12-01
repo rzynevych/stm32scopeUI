@@ -9,8 +9,8 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets OpenGL OpenGLWidgets PrintSupport SerialPort)
+find_package(Qt6 REQUIRED COMPONENTS Widgets OpenGL OpenGLWidgets PrintSupport SerialPort)
+find_package(OpenGL REQUIRED)
 
 add_subdirectory(thirdparty/qcustomplot)
 
@@ -26,46 +26,36 @@ if(WIN32)
     set(RESOURCE_FILES "${CMAKE_CURRENT_SOURCE_DIR}/resources.rc")
 endif()
 
-if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
-    qt_add_executable(stm32scopeUI
-        MANUAL_FINALIZATION
-        ${PROJECT_SOURCES}
-        resources.qrc
-        ${RESOURCE_FILES}
-    )
-# Define target properties for Android with Qt 6 as:
-#    set_property(TARGET stm32scopeUI APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
-#                 ${CMAKE_CURRENT_SOURCE_DIR}/android)
-# For more information, see https://doc.qt.io/qt-6/qt-add-executable.html#target-creation
-else()
-    if(ANDROID)
-        add_library(stm32scopeUI SHARED
-            ${PROJECT_SOURCES}
-        )
-# Define properties for Android with Qt 5 after find_package() calls as:
-#    set(ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android")
-    else()
-        add_executable(stm32scopeUI
-            ${PROJECT_SOURCES}
-        )
-    endif()
-endif()
-
-target_link_libraries(stm32scopeUI PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt6::OpenGL Qt6::OpenGLWidgets opengl32 Qt${QT_VERSION_MAJOR}::SerialPort qcustomplot)
-
-# Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
-# If you are developing for iOS or macOS you should consider setting an
-# explicit, fixed bundle identifier manually though.
-if(${QT_VERSION} VERSION_LESS 6.1.0)
-  set(BUNDLE_ID_OPTION MACOSX_BUNDLE_GUI_IDENTIFIER com.example.stm32scopeUI)
-endif()
-set_target_properties(stm32scopeUI PROPERTIES
-    ${BUNDLE_ID_OPTION}
-    MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
-    MACOSX_BUNDLE TRUE
-    WIN32_EXECUTABLE TRUE
+qt_add_executable(stm32scopeUI
+    MANUAL_FINALIZATION
+    ${PROJECT_SOURCES}
+    resources.qrc
+    ${RESOURCE_FILES}
 )
+
+target_link_libraries(stm32scopeUI PRIVATE
+    Qt6::Widgets
+    Qt6::OpenGL
+    Qt6::OpenGLWidgets
+    Qt6::PrintSupport
+    Qt6::SerialPort
+    OpenGL::GL
+    qcustomplot
+)
+
+if(Qt6_VERSION VERSION_LESS 6.1.0)
+    set(BUNDLE_ID_OPTION MACOSX_BUNDLE_GUI_IDENTIFIER com.example.stm32scopeUI)
+endif()
+if(APPLE)
+    set_target_properties(stm32scopeUI PROPERTIES
+        ${BUNDLE_ID_OPTION}
+        MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+        MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+        MACOSX_BUNDLE TRUE
+    )
+elseif(WIN32)
+    set_target_properties(stm32scopeUI PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
 
 include(GNUInstallDirs)
 install(TARGETS stm32scopeUI
@@ -74,6 +64,4 @@ install(TARGETS stm32scopeUI
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-if(QT_VERSION_MAJOR EQUAL 6)
-    qt_finalize_executable(stm32scopeUI)
-endif()
+qt_finalize_executable(stm32scopeUI)
