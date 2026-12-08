@@ -91,7 +91,7 @@ void OscilloscopeCore::_onSamplesReceived(const QList<qint16> &samples)
     double vmax = rawSampleToVoltage(*std::max_element(samples.begin(), samples.end()));
     double vsum = 0;
     double midrange = (vmax + vmin) / 2;
-    double hyst = (vmax - vmin) / HYSTERESIS_FACTOR;
+    double hyst = std::max((vmax - vmin) / HYSTERESIS_FACTOR, MIN_HYSTERESIS);
     double tresholdLow = midrange - hyst;
     double tresholdHigh = midrange + hyst;
 
@@ -120,8 +120,10 @@ void OscilloscopeCore::_onSamplesReceived(const QList<qint16> &samples)
         _plotData.timePoints[i] = time;
         time += _samplingPeriod;
     }
+    bool freqIsValid = (vmax - vmin) >= MIN_VPP_FOR_FREQ && periodCounter >= 2;
     _plotData.vpp = vmax - vmin;
     _plotData.avg = vsum/samples.size();
-    _plotData.freq = periodSum ? SAMPLING_PERIOD_TO_SECONDS_COEFF / (_samplingPeriod * periodSum / (periodCounter - 1)) : 0;
+    _plotData.freq = (freqIsValid) ?
+                        SAMPLING_PERIOD_TO_SECONDS_COEFF / (_samplingPeriod * periodSum / (periodCounter - 1)) : 0;
     emit plotDataReady(_plotData);
 }

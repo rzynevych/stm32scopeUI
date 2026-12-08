@@ -20,7 +20,9 @@ Q_DECLARE_METATYPE(PlotData);
 class OscilloscopeCore : public QObject
 {
     Q_OBJECT
-    static constexpr int HYSTERESIS_FACTOR{20}; // for frequency measurement
+    static constexpr int    HYSTERESIS_FACTOR{20};  // for frequency measurement
+    static constexpr double MIN_VPP_FOR_FREQ{0.1};
+    static constexpr double MIN_HYSTERESIS{0.01};
 
 public:
     explicit OscilloscopeCore(QObject *parent = nullptr);
