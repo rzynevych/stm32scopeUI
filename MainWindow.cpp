@@ -140,6 +140,7 @@ void MainWindow::_onConnectButtonClicked()
     } else {
         if (_core->startConnection(portName)) {
             _onSetSampRate();
+            _onSetTrigger();
             _ui->statusBar->showMessage("Connected to " + portName);
             _ui->connectButton->setText("Disconnect");
         } else {
